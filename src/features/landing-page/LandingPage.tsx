@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Account, type User } from '../account/Account';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -23,6 +24,7 @@ type LoginMode = 'login' | 'register';
 
 type LoginDialogProps = {
   mode: LoginMode;
+  initialError: string;
   onClose: () => void;
   onModeChange: (mode: LoginMode) => void;
 };
@@ -53,26 +55,46 @@ function Brand() {
   );
 }
 
-function LoginDialog({ mode, onClose, onModeChange }: LoginDialogProps) {
-  const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    function handleEscape(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleEscape);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = '';
-    };
-  }, [onClose]);
-
+function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogProps) {
+  const [error, setError] = useState(initialError);
+  const [busy, setBusy] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const isRegister = mode === 'register';
 
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (response.ok) return location.replace('/');
+      const errors: Record<number, string> = {
+        400: 'Verifique o nome, o email e a palavra-passe (8 caracteres no mínimo e 72 bytes no máximo).',
+        401: 'Email ou palavra-passe incorretos.',
+        409: 'Este email já está em uso. Tente entrar com a sua conta.',
+        429: 'Demasiadas tentativas. Tente novamente dentro de um minuto.',
+      };
+      setError(errors[response.status] || 'Serviço indisponível. Tente novamente.');
+    } catch {
+      setError('Verifique a sua ligação e tente novamente.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="login-dialog" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <dialog ref={dialog} className="login-dialog" aria-labelledby="login-title" onCancel={onClose}>
         <button className="icon-button dialog-close" type="button" onClick={onClose} aria-label="Fechar">
           <X size={20} />
         </button>
@@ -81,27 +103,29 @@ function LoginDialog({ mode, onClose, onModeChange }: LoginDialogProps) {
         <p className="eyebrow">A sua família, mais perto</p>
         <h2 id="login-title">{isRegister ? 'Comece por aqui.' : 'Que bom ter-te de volta.'}</h2>
         <p className="dialog-copy">{isRegister ? 'Crie a sua conta e organize a vida familiar num só lugar.' : 'Entre para continuar a cuidar do que importa.'}</p>
-        {submitted ? (
-          <div className="form-success" role="status">
-            <span><Check size={18} /></span>
-            <div><strong>Pedido registado</strong><p>A autenticação estará disponível em breve.</p></div>
-          </div>
-        ) : (
-          <form className="login-form" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }}>
-            {isRegister && <label>Nome<input autoComplete="name" placeholder="O seu nome" required /></label>}
-            <label>Email<input type="email" autoComplete="email" placeholder="nome@email.com" required /></label>
-            <label>Palavra-passe<input type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder="Pelo menos 8 caracteres" minLength={8} required /></label>
-            {!isRegister && <button className="forgot-link" type="button" onClick={() => setSubmitted(true)}>Esqueceu-se da palavra-passe?</button>}
-            <button className="button button-primary form-submit" type="submit">{isRegister ? 'Criar conta' : 'Entrar'}<ArrowRight size={17} /></button>
-          </form>
-        )}
+        <form className="login-form" onSubmit={submit}>
+          {isRegister && <label>Nome<input name="name" autoComplete="name" placeholder="O seu nome" maxLength={100} required /></label>}
+          <label>Email<input name="email" type="email" autoComplete="username" placeholder="nome@email.com" maxLength={254} required /></label>
+          <label>Palavra-passe<input name="password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder={isRegister ? 'Pelo menos 8 caracteres' : 'A sua palavra-passe'} minLength={isRegister ? 8 : undefined} required /></label>
+          {error && <span role="alert">{error}</span>}
+          <button className="button button-primary form-submit" type="submit" disabled={busy}>{isRegister ? 'Criar conta' : 'Entrar'}<ArrowRight size={17} /></button>
+        </form>
+        <div className="separator">ou</div>
+        <a className="button google" href="/api/auth/google">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.6h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.9Z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.8l-3.9-3a7.2 7.2 0 0 1-10.9-3.9h-4v3.1A12 12 0 0 0 12 24Z"/>
+            <path fill="#FBBC05" d="M5.2 14.3a7 7 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8Z"/>
+            <path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8L20 3.1A12 12 0 0 0 1.2 6.6l4 3.1A7.2 7.2 0 0 1 12 4.7Z"/>
+          </svg>
+          Continuar com Google
+        </a>
         <p className="dialog-switch">
           {isRegister ? 'Já tem conta?' : 'Ainda não tem conta?'}{' '}
-          <button type="button" onClick={() => { setSubmitted(false); onModeChange(isRegister ? 'login' : 'register'); }}>{isRegister ? 'Entrar' : 'Criar conta'}</button>
+          <button type="button" onClick={() => { onModeChange(isRegister ? 'login' : 'register'); }}>{isRegister ? 'Entrar' : 'Criar conta'}</button>
         </p>
         <p className="privacy-note"><ShieldCheck size={14} /> Os dados da sua família são tratados de forma segura</p>
-      </section>
-    </div>
+    </dialog>
   );
 }
 
@@ -146,8 +170,32 @@ function DashboardPreview() {
 }
 
 export default function App() {
-  const [dialog, setDialog] = useState<LoginMode | null>(null);
+  const [user, setUser] = useState<User | null | undefined>();
+  const [sessionError, setSessionError] = useState(false);
+  const [googleError, setGoogleError] = useState(() => new URLSearchParams(location.search).get('error'));
+  const [dialog, setDialog] = useState<LoginMode | null>(googleError ? 'login' : null);
+
+  useEffect(() => {
+    if (location.search.includes('error=')) history.replaceState(null, '', '/');
+    const controller = new AbortController();
+    fetch('/api/auth/me', { signal: controller.signal }).then(async response => {
+      if (response.status === 401) return setUser(null);
+      if (!response.ok) throw new Error();
+      setUser(await response.json());
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setUser(null);
+        setSessionError(true);
+      }
+    });
+    return () => controller.abort();
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
+  if (user === undefined) return <p className="section-wrap" role="status">A carregar…</p>;
+  if (user) return <>
+    <header className="site-header"><div className="header-inner"><Brand /></div></header>
+    <Account user={user} />
+  </>;
 
   return (
     <div className="site-shell" id="inicio">
@@ -160,11 +208,15 @@ export default function App() {
           <nav className={menuOpen ? 'main-nav nav-open' : 'main-nav'} aria-label="Navegação principal">
             <a href="#funcionalidades" onClick={() => setMenuOpen(false)}>Funcionalidades</a>
             <a href="#sobre" onClick={() => setMenuOpen(false)}>Sobre</a>
-            <button className="button button-login" type="button" onClick={() => { setDialog('login'); setMenuOpen(false); }}>Entrar<ArrowRight size={15} /></button>
           </nav>
+          <div className="nav-auth">
+            <button className="button plain" type="button" onClick={() => { setDialog('login'); setMenuOpen(false); }}>Entrar</button>
+            <button className="button button-login" type="button" onClick={() => { setDialog('register'); setMenuOpen(false); }}>Criar conta</button>
+          </div>
         </div>
       </header>
 
+      {sessionError && <p className="section-wrap" role="alert">Não foi possível verificar a sessão. Atualize a página para tentar novamente.</p>}
       <main>
         <section className="hero section-wrap">
           <div className="hero-copy">
@@ -216,7 +268,9 @@ export default function App() {
       </main>
 
       <footer className="site-footer section-wrap"><Brand /><p>Feita com carinho para a vida em família.</p><span>© familia360.pt</span></footer>
-      {dialog && <LoginDialog key={dialog} mode={dialog} onClose={() => setDialog(null)} onModeChange={setDialog} />}
+      {dialog && <LoginDialog key={dialog} mode={dialog} initialError={googleError === 'config' ? 'O acesso com Google ainda não está configurado. Utilize email e palavra-passe.' : googleError ? 'Não foi possível entrar com Google. Se já tem uma conta com este email, utilize a palavra-passe.' : ''}
+        onClose={() => { setGoogleError(null); setDialog(null); }}
+        onModeChange={mode => { setGoogleError(null); setDialog(mode); }} />}
     </div>
   );
 }

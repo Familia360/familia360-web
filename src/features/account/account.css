@@ -1,0 +1,10 @@
+.account { margin-block: 36px; overflow-wrap: anywhere; }
+.account-actions { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; margin-bottom: 42px; border-bottom: 1px solid var(--line); }
+.account h1 { font-size: clamp(32px, 5vw, 52px); }
+.account p { color: var(--muted); margin: 0 0 28px; }
+.account input { padding: 14px; width: min(100%, 380px); margin-bottom: 24px; }
+.account input, .table-scroll { border-radius: 14px; border: 1px solid var(--line); background: white; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; }
+.table-scroll :is(td, th, p) { padding: 16px; border-bottom: 1px solid var(--line); }
+.table-scroll th { background: #eaf3ff; }
