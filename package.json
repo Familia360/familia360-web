@@ -1,0 +1,10 @@
+{
+  "name": "familia360-web",
+  "private": true,
+  "scripts": {
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

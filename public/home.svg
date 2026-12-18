@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
+<defs>
+<g id="tree"><path fill="#317464" d="M-40 0Q-68-41-22-147Q0-190 24-143Q75-12 30 3Q0 14-40 0"/><path stroke="#173f39" stroke-width="5" fill="none" d="M0 26V-115M0-51l25-30M0-24l-23-33"/></g>
+<g id="window"><rect width="37" height="45" rx="3" fill="#275953"/><path stroke="#ffedce" stroke-width="4" d="M18 0v45M0 21h37"/></g>
+</defs>
+<circle cx="410" cy="137" r="91" fill="#ffc16e"/>
+<path fill="#fffae8" d="M29 135q11-24 36-19q19-43 55-4q28-3 40 23M457 110q15-24 32-19q30-60 71-4q25-2 40 23"/>
+<path fill="none" stroke="#284f47" stroke-width="4" stroke-linecap="round" d="M214 78q14-3 22 10q5-15 19-17M269 46q10-2 16 7q3-11 13-12"/>
+<path fill="#a5c4a0" d="M0 208Q128 142 300 237Q513 120 600 174V450H0"/>
+<path fill="#75a889" d="M0 299Q288 229 600 205V450H0"/>
+<use href="#tree" transform="translate(485 268) scale(1.05)"/>
+<use href="#tree" transform="translate(548 271) scale(.66)"/>
+<path fill="#ffdfaa" d="M186 221h237v100H186z"/>
+<path fill="#ae5034" d="M345 187v-67h33v67"/>
+<path fill="#cd6342" d="M248 140h130l69 93H215z"/>
+<path fill="#fff5da" d="M168 225l85-83 85 83v96H168z"/>
+<path fill="none" stroke="#9e412c" stroke-width="13" stroke-linejoin="round" d="M151 235l102-101 101 101"/>
+<circle cx="253" cy="203" r="13" fill="#275953"/>
+<use href="#window" x="195" y="249"/><use href="#window" x="360" y="249"/>
+<path fill="#ce6341" d="M259 322v-55a24 24 0 0 1 48 0v55"/>
+<circle cx="296" cy="286" r="3" fill="#ffdb83"/>
+<use href="#tree" transform="translate(116 310) scale(1.27)"/>
+<path fill="#508968" d="M0 329Q144 301 284 317Q463 301 600 255V450H0"/>
+<path fill="#f3d9a1" d="M265 317C430 369 85 358 131 450H398C244 389 505 345 307 317Z"/>
+<path fill="#205949" d="M0 450V257Q52 243 60 327Q132 275 145 355Q222 352 227 379Q137 390 99 450M600 450V242Q556 245 542 328Q476 249 452 356Q395 337 361 397L440 450"/>
+<path fill="#143f38" d="M0 450V352Q52 356 88 429Q66 359 120 323Q140 401 95 450M600 450V342Q539 346 515 410Q525 357 484 334Q453 372 492 430Q457 385 407 404L451 450"/>
+<g fill="#ffc777"><circle cx="48" cy="336" r="6"/><circle cx="73" cy="364" r="5"/><circle cx="151" cy="382" r="5"/><circle cx="556" cy="323" r="6"/><circle cx="440" cy="373" r="5"/></g>
+</svg>
