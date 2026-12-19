@@ -10,7 +10,7 @@ export type User = {
   created_at: string;
 };
 
-export function Account({ user }: { user: User }) {
+export function Account({ user, onBack }: { user: User; onBack?: () => void }) {
   const [users, setUsers] = useState<User[] | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +48,7 @@ export function Account({ user }: { user: User }) {
       <div className="account-actions">
         {users ? <button className="button plain" onClick={() => { setUsers(null); setQuery(''); }}>
           <ArrowLeft size={16}/> A minha conta
-        </button> : <strong>A minha conta</strong>}
+        </button> : onBack ? <button className="button plain" onClick={onBack}><ArrowLeft size={16}/> Início</button> : <strong>A minha conta</strong>}
         <button className="button plain" onClick={logout}>Terminar sessão</button>
       </div>
       {error && <p role="alert">{error}</p>}

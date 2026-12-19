@@ -1,4 +1,5 @@
-import { Account, type User } from '../account/Account';
+import { type User } from '../account/Account';
+import { Dashboard } from '../dashboard/Dashboard';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import {
   ArrowDownRight,
@@ -192,10 +193,7 @@ export default function App() {
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   if (user === undefined) return <p className="section-wrap" role="status">A carregar…</p>;
-  if (user) return <>
-    <header className="site-header"><div className="header-inner"><Brand /></div></header>
-    <Account user={user} />
-  </>;
+  if (user) return <Dashboard user={user} />;
 
   return (
     <div className="site-shell" id="inicio">

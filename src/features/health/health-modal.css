@@ -1,0 +1,99 @@
+.health-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 26, 47, .42);
+  backdrop-filter: blur(5px);
+}
+
+.health-modal {
+  width: min(100%, 430px);
+  position: relative;
+  padding: 26px;
+  border: 1px solid #e5eaf2;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 65px rgba(20, 38, 70, .22);
+}
+
+.health-modal-close {
+  width: 32px;
+  height: 32px;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  transform: rotate(180deg);
+  border: 0;
+  border-radius: 50%;
+  background: #f3f6fa;
+  color: #66748c;
+}
+
+.health-modal-icon {
+  width: 41px;
+  height: 41px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #e8f8f2;
+  color: #31b79b;
+}
+
+.health-modal-eyebrow {
+  margin: 18px 0 5px !important;
+  color: #8793a7;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.health-modal h2 {
+  margin: 0 0 6px !important;
+  color: #25334e;
+  font: 800 21px/1.2 'Manrope', sans-serif;
+}
+
+.health-modal-description {
+  margin: 0 0 18px !important;
+  color: #7d899e;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.health-vaccine-form { display: grid; gap: 12px; }
+.health-vaccine-form label { display: grid; gap: 6px; color: #4a5872; font-size: 9px; font-weight: 700; }
+.health-vaccine-form input, .health-vaccine-form select {
+  width: 100%;
+  height: 39px;
+  padding: 0 10px;
+  border: 1px solid #e0e6ef;
+  border-radius: 8px;
+  outline: 0;
+  background: #fff;
+  color: #34415d;
+  font-size: 10px;
+}
+.health-vaccine-form input:focus, .health-vaccine-form select:focus {
+  border-color: #9dc5f7;
+  box-shadow: 0 0 0 3px rgba(22, 119, 235, .08);
+}
+.health-vaccine-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.health-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 5px; }
+.health-modal-cancel, .health-modal-submit {
+  min-height: 35px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+}
+.health-modal-cancel { border: 1px solid #e0e6ef; background: white; color: #66738a; }
+.health-modal-submit { border: 0; background: #1677eb; color: white; }
