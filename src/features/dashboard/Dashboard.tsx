@@ -23,10 +23,15 @@ import {
 } from 'lucide-react';
 import { Account, type User } from '../account/Account';
 import { CarsPage } from '../cars/CarsPage';
+import { CalendarPage, type CalendarItem } from '../calendar/CalendarPage';
+import { initialEvents, type CalendarCategory, type CalendarEvent } from '../calendar/calendarData';
 import { FamilyPage } from '../family/FamilyPage';
+import { FoodPage } from '../food/FoodPage';
 import { HealthPage } from '../health/HealthPage';
 import { HomePage } from '../home/HomePage';
 import { PetsPage } from '../pets/PetsPage';
+import { TasksPage } from '../tasks/TasksPage';
+import { formatTaskDue, initialTasks, type FamilyTask } from '../tasks/taskData';
 import './dashboard.css';
 
 type Section = 'Início' | 'Família' | 'Saúde' | 'Casa' | 'Carros' | 'Animais' | 'Alimentação' | 'Documentos' | 'Tarefas' | 'Calendário' | 'Conta';
@@ -56,31 +61,6 @@ const areaMeta: Record<Exclude<Section, 'Início' | 'Conta'>, { description: str
   Calendário: { description: 'Os próximos dias da família, num só lugar.', icon: CalendarDays, accent: 'orange', prompt: 'Veja aniversários, consultas e compromissos da família.' },
 };
 
-type EventItem = { id: number; day: string; month: string; title: string; detail: string; category: string; accent: string };
-type TaskItem = { id: number; title: string; owner: string; due: string; done: boolean };
-
-function calendarDate(daysAhead: number) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + daysAhead);
-  return {
-    day: String(date.getDate()).padStart(2, '0'),
-    month: new Intl.DateTimeFormat('pt-PT', { month: 'short' }).format(date).replace('.', '').toLocaleUpperCase('pt-PT'),
-  };
-}
-
-const initialEvents: EventItem[] = [
-  { id: 1, ...calendarDate(0), title: 'Consulta médica', detail: 'Ana · 09:30', category: 'Saúde', accent: 'blue' },
-  { id: 2, ...calendarDate(1), title: 'Revisão do carro', detail: 'Peugeot · 15:00', category: 'Carros', accent: 'mint' },
-  { id: 3, ...calendarDate(2), title: 'Vacinação do Max', detail: 'Max (Cão) · 10:00', category: 'Animais', accent: 'violet' },
-];
-
-const initialTasks: TaskItem[] = [
-  { id: 1, title: 'Comprar leite e pão', owner: 'Pedro', due: 'Hoje', done: false },
-  { id: 2, title: 'Confirmar consulta veterinária', owner: 'Ana', due: 'Amanhã', done: false },
-  { id: 3, title: 'Pagar seguro do carro', owner: 'Pedro', due: 'Concluída', done: true },
-];
-
 const activities = [
   { icon: CarFront, text: 'Revisão do carro adicionada', by: 'Pedro', time: 'Hoje, 14:20', accent: 'blue' },
   { icon: ShoppingBasket, text: 'Lista de compras atualizada', by: 'Ana', time: 'Hoje, 12:10', accent: 'violet' },
@@ -100,8 +80,9 @@ type DashboardProps = { user: User };
 
 export function Dashboard({ user }: DashboardProps) {
   const [section, setSection] = useState<Section>('Início');
-  const [events] = useState(initialEvents);
-  const [tasks, setTasks] = useState(initialTasks);
+  const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
+  const [tasks, setTasks] = useState<FamilyTask[]>(initialTasks);
+  const [petFocus, setPetFocus] = useState<{ petName: string; tab: 'Veterinário' } | null>(null);
   const [query, setQuery] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantText, setAssistantText] = useState('');
@@ -132,12 +113,29 @@ export function Dashboard({ user }: DashboardProps) {
 
   function selectSection(next: Section) {
     setSection(next);
+    if (next !== 'Animais') setPetFocus(null);
     setSidebarOpen(false);
     setProfileOpen(false);
   }
 
+  function openCalendarItem(item: Pick<CalendarItem, 'category' | 'targetPetName'>) {
+    if (item.targetPetName) {
+      setPetFocus({ petName: item.targetPetName, tab: 'Veterinário' });
+      selectSection('Animais');
+      return;
+    }
+    const destinations: Record<CalendarCategory, Section> = {
+      Tarefas: 'Tarefas', Saúde: 'Saúde', Casa: 'Casa', Carros: 'Carros', Animais: 'Animais', Família: 'Família', Alimentação: 'Alimentação',
+    };
+    selectSection(destinations[item.category]);
+  }
+
   function toggleTask(id: number) {
-    setTasks(current => current.map(task => task.id === id ? { ...task, done: !task.done, due: task.done ? task.due : 'Concluída' } : task));
+    setTasks(current => current.map(task => {
+      if (task.id !== id) return task;
+      const done = !task.done;
+      return { ...task, done, status: done ? 'Concluída' : 'Pendente', due: done ? 'Concluída' : formatTaskDue(task.dueDate) };
+    }));
   }
 
   function askAssistant(event: FormEvent<HTMLFormElement>) {
@@ -181,7 +179,7 @@ export function Dashboard({ user }: DashboardProps) {
           <div className="global-search-wrap">
             <label className="global-search">
               <Search size={18} />
-              <input aria-label="Pesquisar na sua família" placeholder="Pesquisar pessoas, documentos, veículos, tarefas..." value={query} onChange={event => setQuery(event.target.value)} aria-expanded={Boolean(query)} aria-controls="global-search-results" />
+              <input aria-label="Pesquisar na sua família" placeholder={section === 'Tarefas' ? 'Pesquisar tarefas...' : 'Pesquisar pessoas, documentos, veículos, tarefas...'} value={query} onChange={event => setQuery(event.target.value)} aria-expanded={Boolean(query)} aria-controls="global-search-results" />
               {query && <button type="button" aria-label="Limpar pesquisa" onClick={() => setQuery('')}><X size={15} /></button>}
               <kbd>⌘ K</kbd>
             </label>
@@ -227,9 +225,9 @@ export function Dashboard({ user }: DashboardProps) {
             <section className="dashboard-primary-grid">
               {visibleWidgets.events && <article className="dashboard-panel">
                 <PanelHeading icon={CalendarDays} title="Próximos eventos" action="Ver calendário" onAction={() => selectSection('Calendário')} />
-                <div className="upcoming-list">{matchingEvents.length ? matchingEvents.slice(0, 4).map(item => <button className="upcoming-row" key={item.id} onClick={() => selectSection(item.category as Section)}>
-                  <span className="date-tile"><small>{item.month}</small><strong>{item.day}</strong></span><span className={`event-marker ${item.accent}`} /><span className="upcoming-copy"><strong>{item.title}</strong><small>{item.detail}</small></span><span className={`category-pill ${item.accent}`}>{item.category}</span>
-                </button>) : <EmptySearch />}</div>
+                <div className="upcoming-list">{matchingEvents.length ? matchingEvents.slice(0, 4).map(item => { const eventDate = new Date(`${item.date}T12:00:00`); const monthLabel = new Intl.DateTimeFormat('pt-PT', { month: 'short' }).format(eventDate).replace('.', '').toLocaleUpperCase('pt-PT'); return <button className="upcoming-row" key={item.id} onClick={() => openCalendarItem(item)}>
+                  <span className="date-tile"><small>{monthLabel}</small><strong>{String(eventDate.getDate()).padStart(2, '0')}</strong></span><span className={`event-marker ${item.accent}`} /><span className="upcoming-copy"><strong>{item.title}</strong><small>{item.detail}{item.time ? ` · ${item.time}` : ''}</small></span><span className={`category-pill ${item.accent}`}>{item.category}</span>
+                </button>; }) : <EmptySearch />}</div>
               </article>}
               {visibleWidgets.tasks && <article className="dashboard-panel">
                 <PanelHeading icon={CheckCheck} title="Tarefas" action="Ver todas" onAction={() => selectSection('Tarefas')} />
@@ -257,7 +255,7 @@ export function Dashboard({ user }: DashboardProps) {
                 <button className="assistant-open-button" onClick={() => setAssistantOpen(true)} aria-label="Abrir Assistente da Casa"><CircleHelp size={20} /></button>
               </article>
             </section>
-          </> : section === 'Conta' ? <Account user={user} onBack={() => selectSection('Início')} /> : section === 'Família' ? <FamilyPage /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
+          </> : section === 'Conta' ? <Account user={user} onBack={() => selectSection('Início')} /> : section === 'Família' ? <FamilyPage /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage focus={petFocus ?? undefined} /> : section === 'Alimentação' ? <FoodPage /> : section === 'Tarefas' ? <TasksPage tasks={tasks} onTasksChange={setTasks} searchQuery={query} /> : section === 'Calendário' ? <CalendarPage events={events} tasks={tasks} onEventsChange={setEvents} onOpenItem={openCalendarItem} /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
         </main>
       </div>
 

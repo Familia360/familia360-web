@@ -42,13 +42,22 @@ type Pet = {
 type VetRecord = { id: number; petId: number; title: string; clinic: string; date: string; status: string; tone: PetTone };
 type CareRoutine = { id: number; petId: number; title: string; cadence: string; next: string; tone: PetTone };
 
+function dateInDays(daysAhead: number) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + daysAhead);
+  return new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).format(date).replace(/\./g, '');
+}
+
+const maxVaccineDate = dateInDays(2);
+
 const initialPets: Pet[] = [
-  { id: 1, name: 'Max', species: 'Cão', breed: 'Golden Retriever', age: '4 anos', photo: '/images/pets/max.jpg', sex: 'Macho', weight: '28 kg', chip: 'PT 620 098 100 284', nextAppointment: '20 Jan 2027', nextVaccine: '20 Jan 2027', food: 'Ração adulto · frango', foodStock: 3 },
+  { id: 1, name: 'Max', species: 'Cão', breed: 'Golden Retriever', age: '4 anos', photo: '/images/pets/max.jpg', sex: 'Macho', weight: '28 kg', chip: 'PT 620 098 100 284', nextAppointment: maxVaccineDate, nextVaccine: maxVaccineDate, food: 'Ração adulto · frango', foodStock: 3 },
   { id: 2, name: 'Luna', species: 'Gato', breed: 'Europeu comum', age: '2 anos', photo: '/images/pets/luna.jpg', sex: 'Fêmea', weight: '4,2 kg', chip: 'PT 620 078 410 129', nextAppointment: '12 Fev 2027', nextVaccine: '12 Fev 2027', food: 'Ração esterilizada', foodStock: 1 },
 ];
 
 const initialVetRecords: VetRecord[] = [
-  { id: 1, petId: 1, title: 'Vacina polivalente', clinic: 'Clínica Veterinária da Vila', date: '20 Jan 2027 · 10:00', status: 'Pendente', tone: 'amber' },
+  { id: 1, petId: 1, title: 'Vacina polivalente', clinic: 'Clínica Veterinária da Vila', date: `${maxVaccineDate} · 10:00`, status: 'Pendente', tone: 'amber' },
   { id: 2, petId: 1, title: 'Consulta de rotina', clinic: 'Clínica Veterinária da Vila', date: '05 Out 2026 · 11:30', status: 'Concluída', tone: 'mint' },
   { id: 3, petId: 2, title: 'Vacina da raiva', clinic: 'VetAmigo', date: '12 Fev 2027 · 15:00', status: 'Agendada', tone: 'blue' },
 ];
@@ -67,12 +76,12 @@ const petDocuments = [
   { id: 4, petId: 2, title: 'Boletim de vacinas', detail: 'Atualizado em 12 Fev 2026' },
 ];
 
-export function PetsPage() {
+export function PetsPage({ focus }: { focus?: { petName: string; tab: PetTab } } = {}) {
   const [pets, setPets] = useState(initialPets);
   const [vetRecords] = useState(initialVetRecords);
   const [routines] = useState(initialRoutines);
-  const [selectedPetId, setSelectedPetId] = useState<number | null>(null);
-  const [tab, setTab] = useState<PetTab>('Resumo');
+  const [selectedPetId, setSelectedPetId] = useState<number | null>(() => focus ? initialPets.find(pet => pet.name === focus.petName)?.id ?? null : null);
+  const [tab, setTab] = useState<PetTab>(() => focus?.tab ?? 'Resumo');
   const [query, setQuery] = useState('');
   const [addPetOpen, setAddPetOpen] = useState(false);
   const [medicationVisible, setMedicationVisible] = useState(true);
