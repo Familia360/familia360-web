@@ -1,0 +1,8 @@
+.email-verification-page { min-height: 100dvh; padding: 32px 24px; background: linear-gradient(135deg, #f3f7ff, #f3faf6); color: #172443; }
+.email-verification-brand { font: 800 22px 'Manrope', sans-serif; color: #1768db; }
+.email-verification-content { max-width: 440px; margin: 72px auto 0; }
+.email-verification-icon { display: grid; place-items: center; width: 64px; height: 64px; background: #e1eefb; color: #1768db; border-radius: 8px; }
+.email-verification-content h1 { margin: 24px 0 12px; font: 800 30px/1.2 'Manrope', sans-serif; letter-spacing: 0; }
+.email-verification-content p { color: #62718a; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.email-verification-content > .button, .email-verification-content form .button { width: 100%; margin-top: 14px; }
+@media (max-width: 560px) { .email-verification-content { margin-top: 48px; } .email-verification-content h1 { font-size: 26px; } }

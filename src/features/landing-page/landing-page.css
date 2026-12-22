@@ -190,6 +190,12 @@ h2 { font-size: clamp(32px, 3.6vw, 45px); line-height: 1.13; margin-bottom: 15px
 .plain { background: none; color: var(--blue-dark); font-size: 13px; padding: 10px 0; }
 .login-dialog { color: var(--ink); width: min(430px, 94vw); max-height: 94dvh; overflow-y: auto; }
 .login-dialog::backdrop { background: rgba(13,23,45,.55); backdrop-filter: blur(7px); }
+.verification-confirmation h2 { font-size: 25px; line-height: 1.25; }
+.verification-address { display: block; overflow-wrap: anywhere; color: #34415d; }
+.verification-help { margin: 0 0 22px; color: #727d92; font-size: 13px; line-height: 1.6; }
+.verification-confirmation .form-submit { width: 100%; }
+.verification-resend { width: 100%; margin-top: 10px; font-size: 12px; }
+.verification-feedback { margin: 0 0 16px; color: #34415d; font-size: 12px; line-height: 1.5; }
 body:has(dialog[open]) { overflow: hidden; }
 .google { width: 100%; padding: 12px; font-size: 13px; border: 1px solid #dce3ee; border-radius: 999px; }
 .separator { display: flex; align-items: center; gap: 12px; font-size: 12px; margin: 12px 0; color: var(--muted); }

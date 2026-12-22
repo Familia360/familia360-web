@@ -12,6 +12,7 @@ import {
   Heart,
   House,
   LockKeyhole,
+  MailCheck,
   Menu,
   PawPrint,
   ShieldCheck,
@@ -59,6 +60,9 @@ function Brand() {
 function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogProps) {
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const isRegister = mode === 'register';
 
@@ -73,16 +77,36 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
     const data = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
+    setNotice('');
+    setVerificationEmail('');
     try {
       const response = await fetch('/api/auth/' + mode, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
+      if (isRegister && response.status === 202) {
+        setVerificationEmail(String(data.email));
+        setAwaitingVerification(true);
+        setNotice('');
+        return;
+      }
+      if (response.status === 403 && !isRegister) setVerificationEmail(String(data.email));
+      if (response.status === 409 && isRegister) {
+        setVerificationEmail(String(data.email));
+        setError('Este email já está registado. Entre na sua conta ou, se ainda não confirmou o email, peça um novo link abaixo.');
+        return;
+      }
+      if (response.status === 503 && isRegister) {
+        setVerificationEmail(String(data.email));
+        setError('Não foi possível concluir o envio. Se a conta foi criada, pode reenviar o email de confirmação abaixo.');
+        return;
+      }
       if (response.ok) return location.replace('/');
       const errors: Record<number, string> = {
         400: 'Verifique o nome, o email e a palavra-passe (8 caracteres no mínimo e 72 bytes no máximo).',
         401: 'Email ou palavra-passe incorretos.',
+        403: 'Confirme o seu email antes de entrar. Pode pedir um novo link abaixo.',
         409: 'Este email já está em uso. Tente entrar com a sua conta.',
         429: 'Demasiadas tentativas. Tente novamente dentro de um minuto.',
       };
@@ -94,16 +118,42 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
     }
   }
 
+  async function resendVerification() {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: verificationEmail }) });
+      if (!response.ok) throw new Error();
+      setNotice('Se existir uma conta por verificar, enviámos um novo link. Consulte também a pasta de spam.');
+    } catch {
+      setError('Não foi possível reenviar. Tente novamente mais tarde.');
+    } finally { setBusy(false); }
+  }
+
   return (
     <dialog ref={dialog} className="login-dialog" aria-labelledby="login-title" onCancel={onClose}>
         <button className="icon-button dialog-close" type="button" onClick={onClose} aria-label="Fechar">
           <X size={20} />
         </button>
         <div className="dialog-brand"><Brand /></div>
+        {awaitingVerification ? <section className="verification-confirmation" aria-labelledby="login-title">
+          <div className="dialog-icon"><MailCheck size={26} /></div>
+          <p className="eyebrow">Falta só confirmar o email</p>
+          <h2 id="login-title" tabIndex={-1}>Consulte a sua caixa de entrada</h2>
+          <p className="dialog-copy">Pedimos o envio de um link de confirmação para <strong className="verification-address">{verificationEmail}</strong>.</p>
+          <p className="verification-help">Abra o email da Familia360 e confirme a sua conta. O link é válido durante 24 horas. Se ainda não chegou, aguarde alguns minutos e consulte a pasta de spam.</p>
+          {notice && <p className="verification-feedback" role="status">{notice}</p>}
+          {error && <p className="verification-feedback" role="alert">{error}</p>}
+          <button className="button button-primary form-submit" type="button" onClick={() => { setAwaitingVerification(false); setNotice(''); setError(''); onModeChange('login'); }}>Já confirmei, entrar<ArrowRight size={17} /></button>
+          <button className="button plain verification-resend" type="button" disabled={busy} onClick={resendVerification}>{busy ? 'A pedir novo envio...' : 'Não recebeu? Reenviar email'}</button>
+          <button className="button plain verification-resend" type="button" onClick={onClose}>Voltar ao início</button>
+        </section> : <>
         <div className="dialog-icon"><UsersRound size={23} /></div>
         <p className="eyebrow">A sua família, mais perto</p>
         <h2 id="login-title">{isRegister ? 'Comece por aqui.' : 'Que bom ter-te de volta.'}</h2>
         <p className="dialog-copy">{isRegister ? 'Crie a sua conta e organize a vida familiar num só lugar.' : 'Entre para continuar a cuidar do que importa.'}</p>
+        {notice && <p role="status" className="dialog-copy">{notice}</p>}
+        {verificationEmail && <button className="button plain" type="button" disabled={busy} onClick={resendVerification}>Reenviar email de confirmação</button>}
         <form className="login-form" onSubmit={submit}>
           {isRegister && <label>Nome<input name="name" autoComplete="name" placeholder="O seu nome" maxLength={100} required /></label>}
           <label>Email<input name="email" type="email" autoComplete="username" placeholder="nome@email.com" maxLength={254} required /></label>
@@ -126,6 +176,7 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
           <button type="button" onClick={() => { onModeChange(isRegister ? 'login' : 'register'); }}>{isRegister ? 'Entrar' : 'Criar conta'}</button>
         </p>
         <p className="privacy-note"><ShieldCheck size={14} /> Os dados da sua família são tratados de forma segura</p>
+        </>}
     </dialog>
   );
 }
@@ -173,11 +224,12 @@ function DashboardPreview() {
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>();
   const [sessionError, setSessionError] = useState(false);
+  const [emailVerified] = useState(() => new URLSearchParams(location.search).get('email_verified') === '1');
   const [googleError, setGoogleError] = useState(() => new URLSearchParams(location.search).get('error'));
   const [dialog, setDialog] = useState<LoginMode | null>(googleError ? 'login' : null);
 
   useEffect(() => {
-    if (location.search.includes('error=')) history.replaceState(null, '', '/');
+    if (location.search.includes('error=') || location.search.includes('email_verified=')) history.replaceState(null, '', '/');
     const controller = new AbortController();
     fetch('/api/auth/me', { signal: controller.signal }).then(async response => {
       if (response.status === 401) return setUser(null);
@@ -215,6 +267,7 @@ export default function App() {
       </header>
 
       {sessionError && <p className="section-wrap" role="alert">Não foi possível verificar a sessão. Atualize a página para tentar novamente.</p>}
+      {emailVerified && <p className="section-wrap" role="status">Email confirmado. Já pode entrar na sua conta.</p>}
       <main>
         <section className="hero section-wrap">
           <div className="hero-copy">
