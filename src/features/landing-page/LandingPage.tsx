@@ -1,5 +1,6 @@
 import { type User } from '../account/Account';
 import { Dashboard } from '../dashboard/Dashboard';
+import { Turnstile } from '../turnstile/Turnstile';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import {
   ArrowDownRight,
@@ -63,6 +64,10 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
   const [notice, setNotice] = useState('');
   const [verificationEmail, setVerificationEmail] = useState('');
   const [awaitingVerification, setAwaitingVerification] = useState(false);
+  const [registrationToken, setRegistrationToken] = useState('');
+  const [resendToken, setResendToken] = useState('');
+  const [registrationVersion, setRegistrationVersion] = useState(0);
+  const [resendVersion, setResendVersion] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const isRegister = mode === 'register';
 
@@ -75,6 +80,7 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (isRegister && !registrationToken) { setError('Complete a verificação de segurança antes de continuar.'); return; }
     setBusy(true);
     setError('');
     setNotice('');
@@ -83,7 +89,7 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
       const response = await fetch('/api/auth/' + mode, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(isRegister ? { ...data, turnstileToken: registrationToken } : data),
       });
       if (isRegister && response.status === 202) {
         setVerificationEmail(String(data.email));
@@ -92,6 +98,10 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
         return;
       }
       if (response.status === 403 && !isRegister) setVerificationEmail(String(data.email));
+      if (response.status === 422 && isRegister) {
+        setError('A verificação de segurança expirou ou falhou. Tente novamente.');
+        return;
+      }
       if (response.status === 409 && isRegister) {
         setVerificationEmail(String(data.email));
         setError('Este email já está registado. Entre na sua conta ou, se ainda não confirmou o email, peça um novo link abaixo.');
@@ -114,20 +124,22 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
     } catch {
       setError('Verifique a sua ligação e tente novamente.');
     } finally {
+      if (isRegister) { setRegistrationToken(''); setRegistrationVersion(value => value + 1); }
       setBusy(false);
     }
   }
 
   async function resendVerification() {
+    if (!resendToken) { setError('Complete a verificação de segurança antes de reenviar.'); return; }
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/auth/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: verificationEmail }) });
+      const response = await fetch('/api/auth/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: verificationEmail, turnstileToken: resendToken }) });
       if (!response.ok) throw new Error();
       setNotice('Se existir uma conta por verificar, enviámos um novo link. Consulte também a pasta de spam.');
     } catch {
       setError('Não foi possível reenviar. Tente novamente mais tarde.');
-    } finally { setBusy(false); }
+    } finally { setResendToken(''); setResendVersion(value => value + 1); setBusy(false); }
   }
 
   return (
@@ -145,6 +157,7 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
           {notice && <p className="verification-feedback" role="status">{notice}</p>}
           {error && <p className="verification-feedback" role="alert">{error}</p>}
           <button className="button button-primary form-submit" type="button" onClick={() => { setAwaitingVerification(false); setNotice(''); setError(''); onModeChange('login'); }}>Já confirmei, entrar<ArrowRight size={17} /></button>
+          <Turnstile key={`resend-${resendVersion}`} action="resend" onToken={setResendToken} />
           <button className="button plain verification-resend" type="button" disabled={busy} onClick={resendVerification}>{busy ? 'A pedir novo envio...' : 'Não recebeu? Reenviar email'}</button>
           <button className="button plain verification-resend" type="button" onClick={onClose}>Voltar ao início</button>
         </section> : <>
@@ -153,11 +166,12 @@ function LoginDialog({ mode, initialError, onClose, onModeChange }: LoginDialogP
         <h2 id="login-title">{isRegister ? 'Comece por aqui.' : 'Que bom ter-te de volta.'}</h2>
         <p className="dialog-copy">{isRegister ? 'Crie a sua conta e organize a vida familiar num só lugar.' : 'Entre para continuar a cuidar do que importa.'}</p>
         {notice && <p role="status" className="dialog-copy">{notice}</p>}
-        {verificationEmail && <button className="button plain" type="button" disabled={busy} onClick={resendVerification}>Reenviar email de confirmação</button>}
+        {verificationEmail && <><Turnstile key={`resend-${resendVersion}`} action="resend" onToken={setResendToken} /><button className="button plain" type="button" disabled={busy} onClick={resendVerification}>Reenviar email de confirmação</button></>}
         <form className="login-form" onSubmit={submit}>
           {isRegister && <label>Nome<input name="name" autoComplete="name" placeholder="O seu nome" maxLength={100} required /></label>}
           <label>Email<input name="email" type="email" autoComplete="username" placeholder="nome@email.com" maxLength={254} required /></label>
           <label>Palavra-passe<input name="password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder={isRegister ? 'Pelo menos 8 caracteres' : 'A sua palavra-passe'} minLength={isRegister ? 8 : undefined} required /></label>
+          {isRegister && <Turnstile key={`register-${registrationVersion}`} action="register" onToken={setRegistrationToken} />}
           {error && <span role="alert">{error}</span>}
           <button className="button button-primary form-submit" type="submit" disabled={busy}>{isRegister ? 'Criar conta' : 'Entrar'}<ArrowRight size={17} /></button>
         </form>
