@@ -77,9 +77,9 @@ const quickAreas = [
   { label: 'Alimentação', icon: ShoppingBasket, accent: 'orange', note: '7 produtos na lista' },
 ] as const;
 
-type DashboardProps = { user: User };
+type DashboardProps = { user: User; onUserNameChange: (name: string) => void };
 
-export function Dashboard({ user }: DashboardProps) {
+export function Dashboard({ user, onUserNameChange }: DashboardProps) {
   const [section, setSection] = useState<Section>('Início');
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
   const [tasks, setTasks] = useState<FamilyTask[]>(initialTasks);
@@ -224,7 +224,7 @@ export function Dashboard({ user }: DashboardProps) {
           </div>
         </header>
 
-        {householdError ? <main className="dashboard-content-area"><section className="household-loading" role="alert"><span>Não foi possível carregar a sua família.</span><button className="dashboard-link-button" onClick={() => { setHouseholdError(false); setHouseholdReload(value => value + 1); }}>Tentar novamente</button></section></main> : household === undefined ? <main className="dashboard-content-area"><section className="household-loading" role="status">A carregar a sua família…</section></main> : household === null ? <main className="dashboard-content-area"><HouseholdSetup ownerName={user.name || firstName} onCreated={householdValue => { setHousehold(householdValue); setHouseholdError(false); }} /></main> : <main className="dashboard-content-area">
+        {section === 'Conta' ? <main className="dashboard-content-area"><Account user={user} onProfileSaved={profile => onUserNameChange(profile.name)} onBack={() => selectSection('Início')} /></main> : householdError ? <main className="dashboard-content-area"><section className="household-loading" role="alert"><span>Não foi possível carregar a sua família.</span><button className="dashboard-link-button" onClick={() => { setHouseholdError(false); setHouseholdReload(value => value + 1); }}>Tentar novamente</button></section></main> : household === undefined ? <main className="dashboard-content-area"><section className="household-loading" role="status">A carregar a sua família…</section></main> : household === null ? <main className="dashboard-content-area"><HouseholdSetup ownerName={user.name || firstName} onCreated={householdValue => { setHousehold(householdValue); setHouseholdError(false); }} /></main> : <main className="dashboard-content-area">
           {section === 'Início' ? <>
             <section className="dashboard-welcome">
               <div><p className="dashboard-overline">{todayLabel} <span className="live-dot" /> PRÓXIMOS DIAS</p><h1>Olá, {firstName}!</h1><p>Tudo o que importa, num só lugar. <Heart size={19} /></p></div>
@@ -277,7 +277,7 @@ export function Dashboard({ user }: DashboardProps) {
                 <button className="assistant-open-button" onClick={() => setAssistantOpen(true)} aria-label="Abrir Assistente da Casa"><CircleHelp size={20} /></button>
               </article>
             </section>
-          </> : section === 'Conta' ? <Account user={user} onBack={() => selectSection('Início')} /> : section === 'Família' ? <FamilyPage householdName={household.name} /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage focus={petFocus ?? undefined} /> : section === 'Alimentação' ? <FoodPage /> : section === 'Tarefas' ? <TasksPage tasks={tasks} onTasksChange={setTasks} searchQuery={query} /> : section === 'Calendário' ? <CalendarPage events={events} tasks={tasks} onEventsChange={setEvents} onOpenItem={openCalendarItem} /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
+          </> : section === 'Família' ? <FamilyPage householdName={household.name} householdId={household.id} role={household.role} /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage focus={petFocus ?? undefined} /> : section === 'Alimentação' ? <FoodPage /> : section === 'Tarefas' ? <TasksPage tasks={tasks} onTasksChange={setTasks} searchQuery={query} /> : section === 'Calendário' ? <CalendarPage events={events} tasks={tasks} onEventsChange={setEvents} onOpenItem={openCalendarItem} /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
         </main>}
       </div>
 
