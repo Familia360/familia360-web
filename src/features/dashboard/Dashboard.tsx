@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Bell,
   CalendarDays,
@@ -32,6 +32,7 @@ import { HomePage } from '../home/HomePage';
 import { PetsPage } from '../pets/PetsPage';
 import { TasksPage } from '../tasks/TasksPage';
 import { formatTaskDue, initialTasks, type FamilyTask } from '../tasks/taskData';
+import { HouseholdSetup, type Household } from '../household/HouseholdSetup';
 import './dashboard.css';
 
 type Section = 'Início' | 'Família' | 'Saúde' | 'Casa' | 'Carros' | 'Animais' | 'Alimentação' | 'Documentos' | 'Tarefas' | 'Calendário' | 'Conta';
@@ -91,6 +92,27 @@ export function Dashboard({ user }: DashboardProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [visibleWidgets, setVisibleWidgets] = useState({ events: true, tasks: true, areas: true, activity: true });
+  const [household, setHousehold] = useState<Household | null | undefined>(undefined);
+  const [householdError, setHouseholdError] = useState(false);
+  const [householdReload, setHouseholdReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setHousehold(undefined);
+    setHouseholdError(false);
+    fetch('/api/households/me', { signal: controller.signal }).then(async response => {
+      if (response.status === 404) { setHousehold(null); return; }
+      if (!response.ok) throw new Error();
+      setHousehold(await response.json() as Household);
+      setHouseholdError(false);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setHousehold(undefined);
+        setHouseholdError(true);
+      }
+    });
+    return () => controller.abort();
+  }, [user.id, householdReload]);
 
   const firstName = user.name?.trim().split(/\s+/)[0] || user.email.split('@')[0] || 'família';
   const todayLabel = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: '2-digit', month: 'long' }).format(new Date()).toLocaleUpperCase('pt-PT');
@@ -202,7 +224,7 @@ export function Dashboard({ user }: DashboardProps) {
           </div>
         </header>
 
-        <main className="dashboard-content-area">
+        {householdError ? <main className="dashboard-content-area"><section className="household-loading" role="alert"><span>Não foi possível carregar a sua família.</span><button className="dashboard-link-button" onClick={() => { setHouseholdError(false); setHouseholdReload(value => value + 1); }}>Tentar novamente</button></section></main> : household === undefined ? <main className="dashboard-content-area"><section className="household-loading" role="status">A carregar a sua família…</section></main> : household === null ? <main className="dashboard-content-area"><HouseholdSetup ownerName={user.name || firstName} onCreated={householdValue => { setHousehold(householdValue); setHouseholdError(false); }} /></main> : <main className="dashboard-content-area">
           {section === 'Início' ? <>
             <section className="dashboard-welcome">
               <div><p className="dashboard-overline">{todayLabel} <span className="live-dot" /> PRÓXIMOS DIAS</p><h1>Olá, {firstName}!</h1><p>Tudo o que importa, num só lugar. <Heart size={19} /></p></div>
@@ -255,8 +277,8 @@ export function Dashboard({ user }: DashboardProps) {
                 <button className="assistant-open-button" onClick={() => setAssistantOpen(true)} aria-label="Abrir Assistente da Casa"><CircleHelp size={20} /></button>
               </article>
             </section>
-          </> : section === 'Conta' ? <Account user={user} onBack={() => selectSection('Início')} /> : section === 'Família' ? <FamilyPage /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage focus={petFocus ?? undefined} /> : section === 'Alimentação' ? <FoodPage /> : section === 'Tarefas' ? <TasksPage tasks={tasks} onTasksChange={setTasks} searchQuery={query} /> : section === 'Calendário' ? <CalendarPage events={events} tasks={tasks} onEventsChange={setEvents} onOpenItem={openCalendarItem} /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
-        </main>
+          </> : section === 'Conta' ? <Account user={user} onBack={() => selectSection('Início')} /> : section === 'Família' ? <FamilyPage householdName={household.name} /> : section === 'Saúde' ? <HealthPage /> : section === 'Casa' ? <HomePage /> : section === 'Carros' ? <CarsPage /> : section === 'Animais' ? <PetsPage focus={petFocus ?? undefined} /> : section === 'Alimentação' ? <FoodPage /> : section === 'Tarefas' ? <TasksPage tasks={tasks} onTasksChange={setTasks} searchQuery={query} /> : section === 'Calendário' ? <CalendarPage events={events} tasks={tasks} onEventsChange={setEvents} onOpenItem={openCalendarItem} /> : <FeaturePage section={section} onBack={() => selectSection('Início')} />}
+        </main>}
       </div>
 
       {assistantOpen && <aside className="assistant-panel" aria-label="Assistente da Casa">

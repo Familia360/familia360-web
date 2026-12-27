@@ -59,7 +59,7 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-export function FamilyPage() {
+export function FamilyPage({ householdName }: { householdName?: string } = {}) {
   const [members, setMembers] = useState(startingMembers);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
 
@@ -79,7 +79,7 @@ export function FamilyPage() {
       <header className="family-page-header">
         <div className="family-title-wrap">
           <span className="family-title-icon"><UsersRound size={36} fill="currentColor" /></span>
-          <div><h1>Família</h1><p>Gerir a sua família, tudo num só lugar.</p></div>
+          <div><h1>{householdName || 'Família'}</h1><p>Gerir a sua família, tudo num só lugar.</p></div>
         </div>
         <button className="family-add-button" onClick={() => setAddMemberOpen(true)}><Plus size={16} />Adicionar membro</button>
       </header>
