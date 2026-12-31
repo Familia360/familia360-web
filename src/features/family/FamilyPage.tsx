@@ -1,36 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CalendarDays, Check, FileText, Heart, House, Plus, Stethoscope, UsersRound, X } from 'lucide-react';
 import './family-page.css';
 
 type FamilyMember = {
-  id: number;
+  id: string;
   name: string;
-  relationship: string;
-  age: number;
-  photo?: string;
+  email: string;
+  role: 'owner' | 'admin' | 'member';
+  phone: string;
+  gender: '' | 'male' | 'female' | 'other';
+  birthDate: string;
 };
 
-type Birthday = {
-  id: number;
-  name: string;
-  photo: string;
-  month: number;
-  day: number;
-  accent: string;
-};
-
-const startingMembers: FamilyMember[] = [
-  { id: 1, name: 'Pedro Castro', relationship: 'Pai', age: 40, photo: '/images/family/pedro.jpg' },
-  { id: 2, name: 'Ana Silva', relationship: 'Mãe', age: 38, photo: '/images/family/ana.jpg' },
-  { id: 3, name: 'Martim', relationship: 'Filho', age: 8, photo: '/images/family/martim.jpg' },
-  { id: 4, name: 'Beatriz', relationship: 'Filha', age: 6, photo: '/images/family/beatriz.jpg' },
-];
-
-const birthdays: Birthday[] = [
-  { id: 1, name: 'Beatriz', photo: '/images/family/beatriz.jpg', month: 11, day: 21, accent: 'rose' },
-  { id: 2, name: 'Pedro Castro', photo: '/images/family/pedro.jpg', month: 11, day: 26, accent: 'blue' },
-  { id: 3, name: 'Ana Silva', photo: '/images/family/ana.jpg', month: 0, day: 8, accent: 'violet' },
-];
+const roleLabels = { owner: 'Proprietário', admin: 'Administrador', member: 'Membro' };
+const genderLabels = { male: 'Masculino', female: 'Feminino', other: 'Outro' };
 
 const healthRecords = [
   { icon: Stethoscope, title: 'Consulta médica', detail: 'Ana Silva · 18/12/2026', status: 'Agendada', tone: 'blue' },
@@ -43,72 +26,96 @@ const documents = [
   { icon: House, title: 'Seguro do Carro', detail: 'Validade: 30/06/2027' },
 ];
 
-function birthdayDate(month: number, day: number) {
-  const today = new Date();
-  const todayAtNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
-  let date = new Date(today.getFullYear(), month, day, 12);
-  if (date < todayAtNoon) date = new Date(today.getFullYear() + 1, month, day, 12);
-  const daysUntil = Math.round((date.getTime() - todayAtNoon.getTime()) / 86_400_000);
-  return {
-    date: new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long' }).format(date),
-    countdown: daysUntil === 0 ? 'Hoje' : `Daqui a ${daysUntil} ${daysUntil === 1 ? 'dia' : 'dias'}`,
-  };
-}
-
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
-export function FamilyPage() {
-  const [members, setMembers] = useState(startingMembers);
-  const [addMemberOpen, setAddMemberOpen] = useState(false);
+export function parseBirthDate(value: string) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!parts) return null;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
 
-  function addMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const name = String(formData.get('name') || '').trim();
-    const age = Number(formData.get('age'));
-    const relationship = String(formData.get('relationship') || 'Membro');
-    if (!name || !Number.isInteger(age) || age < 0 || age > 120) return;
-    setMembers(current => [...current, { id: Date.now(), name, age, relationship }]);
-    setAddMemberOpen(false);
-  }
+export function nextBirthday(birthDate: Date, today: Date) {
+  const occurrence = (year: number) => {
+    const month = birthDate.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(birthDate.getDate(), lastDay));
+  };
+  const thisYear = occurrence(today.getFullYear());
+  return thisYear < today ? occurrence(today.getFullYear() + 1) : thisYear;
+}
+
+export function FamilyPage({ householdName, householdId, role }: { householdName: string; householdId: string; role: string }) {
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [members, setMembers] = useState<FamilyMember[] | null>(null);
+  const [membersError, setMembersError] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMembers(null);
+    setMembersError(false);
+    fetch('/api/households/me/members', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('Failed to load members');
+      setMembers(await response.json() as FamilyMember[]);
+    }).catch(() => {
+      if (!controller.signal.aborted) setMembersError(true);
+    });
+    return () => controller.abort();
+  }, [householdId, reload]);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const birthdays = (members || []).flatMap(member => {
+    const birthDate = parseBirthDate(member.birthDate);
+    return birthDate ? [{ member, date: nextBirthday(birthDate, today) }] : [];
+  }).sort((first, second) => first.date.getTime() - second.date.getTime() || first.member.name.localeCompare(second.member.name, 'pt-PT'));
 
   return (
     <main className="family-page">
       <header className="family-page-header">
         <div className="family-title-wrap">
           <span className="family-title-icon"><UsersRound size={36} fill="currentColor" /></span>
-          <div><h1>Família</h1><p>Gerir a sua família, tudo num só lugar.</p></div>
+          <div><h1>{householdName || 'Família'}</h1><p>Gerir a sua família, tudo num só lugar.</p></div>
         </div>
-        <button className="family-add-button" onClick={() => setAddMemberOpen(true)}><Plus size={16} />Adicionar membro</button>
+        {(role === 'owner' || role === 'admin') && <button className="family-add-button" onClick={() => setAddMemberOpen(true)}><Plus size={16} />Convidar por email</button>}
       </header>
 
-      <section className="member-grid" aria-label="Membros da família">
-        {members.map(member => <article className="member-card" key={member.id}>
+      {membersError ? <div className="family-members-feedback" role="alert">Não foi possível carregar os membros. <button type="button" className="family-panel-action" onClick={() => setReload(value => value + 1)}>Tentar novamente</button></div> : !members ? <p className="family-members-feedback" role="status">A carregar membros...</p> : members.length === 0 ? <p className="family-members-feedback">Ainda não há membros nesta família.</p> : <section className="member-grid" aria-label="Membros da família">
+        {members.map(member => { const birthDate = parseBirthDate(member.birthDate); return <article className="member-card" key={member.id}>
           <div className="member-main">
-            {member.photo ? <img className="member-photo" src={member.photo} alt="" /> : <span className="member-photo member-initials">{initials(member.name)}</span>}
-            <div className="member-identity"><strong>{member.name}</strong><span className={`relationship-pill ${member.relationship === 'Mãe' ? 'pink' : member.relationship === 'Filho' ? 'green' : member.relationship === 'Filha' ? 'violet' : 'blue'}`}>{member.relationship}</span></div>
+            <span className="member-photo member-initials">{initials(member.name)}</span>
+            <div className="member-identity"><strong>{member.name}</strong><span className="relationship-pill">{roleLabels[member.role] || 'Membro'}</span></div>
           </div>
-          <div className="member-meta"><span><CalendarDays size={14} />{member.age} anos</span><span><Heart size={14} fill="currentColor" />Saudável</span></div>
-        </article>)}
-      </section>
+          <div className="member-details">
+            <div className="member-email">{member.email}</div>
+            {member.phone && <div>Telefone: {member.phone}</div>}
+            {member.gender && <div>Género: {genderLabels[member.gender]}</div>}
+            {birthDate && <div>Data de nascimento: {new Intl.DateTimeFormat('pt-PT').format(birthDate)}</div>}
+          </div>
+        </article>; })}
+      </section>}
 
       <div className="family-panels-grid">
         <section className="family-panel birthday-panel">
-          <FamilyPanelHeading icon={CalendarDays} title="Aniversários" action="Ver todos" />
-          <div className="birthday-list">{birthdays.map(birthday => {
-            const date = birthdayDate(birthday.month, birthday.day);
-            return <div className="birthday-row" key={birthday.id}>
-              <img src={birthday.photo} alt="" className="birthday-photo" />
-              <div className="birthday-copy"><strong>{birthday.name}</strong><span>{date.date}</span></div>
-              <span className={`birthday-countdown ${birthday.accent}`}>{date.countdown}</span>
-            </div>;
-          })}</div>
+          <FamilyPanelHeading icon={CalendarDays} title="Aniversários" />
+          {membersError ? <p className="family-empty-state">Não foi possível carregar os aniversários.</p> : !members ? <p className="family-empty-state" role="status">A carregar aniversários...</p> : birthdays.length ? <div className="birthday-list">{birthdays.map(({ member, date }) => <div className="birthday-row" key={member.id}>
+            <span className="birthday-photo member-initials">{initials(member.name)}</span>
+            <span className="birthday-copy"><strong>{member.name}</strong><span>{new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(date)}</span></span>
+            {date.getTime() === today.getTime() && <span className="birthday-countdown">Hoje</span>}
+          </div>)}</div> : <p className="family-empty-state">Ainda não há datas de aniversário registadas.</p>}
         </section>
 
         <section className="family-panel health-panel">
           <FamilyPanelHeading icon={Heart} title="Saúde da Família" action="Ver todos" heart />
+          <p className="family-empty-state">Dados de exemplo</p>
           <div className="health-list">{healthRecords.map(({ icon: Icon, title, detail, status, tone }) => <div className="health-row" key={title}>
             <span className={`health-record-icon ${tone}`}><Icon size={20} /></span>
             <span className="health-record-copy"><strong>{title}</strong><small>{detail}</small></span>
@@ -118,6 +125,7 @@ export function FamilyPage() {
 
         <section className="family-panel documents-panel">
           <FamilyPanelHeading icon={FileText} title="Documentos Importantes" action="Ver todos" />
+          <p className="family-empty-state">Dados de exemplo</p>
           <div className="documents-list">{documents.map(({ icon: Icon, title, detail }) => <div className="document-row" key={title}>
             <span className="document-icon"><Icon size={18} /></span><span className="document-copy"><strong>{title}</strong><small>{detail}</small></span><span className="document-ok" aria-label="Documento válido"><Check size={12} /></span>
           </div>)}</div>
@@ -129,28 +137,56 @@ export function FamilyPage() {
         </aside>
       </div>
 
-      {addMemberOpen && <AddMemberDialog onClose={() => setAddMemberOpen(false)} onSubmit={addMember} />}
+      {addMemberOpen && <AddMemberDialog householdId={householdId} onClose={() => setAddMemberOpen(false)} />}
     </main>
   );
 }
 
-function FamilyPanelHeading({ icon: Icon, title, action, heart = false }: { icon: typeof House; title: string; action: string; heart?: boolean }) {
-  return <div className="family-panel-heading"><h2><Icon size={21} fill={heart ? 'currentColor' : 'none'} />{title}</h2><button className="family-panel-action">{action}<ArrowRight size={15} /></button></div>;
+function FamilyPanelHeading({ icon: Icon, title, action, heart = false }: { icon: typeof House; title: string; action?: string; heart?: boolean }) {
+  return <div className="family-panel-heading"><h2><Icon size={21} fill={heart ? 'currentColor' : 'none'} />{title}</h2>{action && <button className="family-panel-action">{action}<ArrowRight size={15} /></button>}</div>;
 }
 
-function AddMemberDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <div className="family-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+function AddMemberDialog({ householdId, onClose }: { householdId: string; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') || '').trim();
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/households/${encodeURIComponent(householdId)}/invitations`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+      });
+      if (response.status === 204) { setSent(true); return; }
+      const errors: Record<number, string> = {
+        400: 'Verifique o endereço de email e tente novamente.',
+        403: 'Não tem permissão para convidar membros desta família.',
+        409: 'Não foi possível convidar este email porque existe um conflito com a família ou um convite existente.',
+        429: 'Demasiados pedidos. Tente novamente mais tarde.',
+        503: 'O serviço de convites está indisponível. Tente novamente mais tarde.',
+      };
+      setError(errors[response.status] || 'Não foi possível enviar o convite. Tente novamente.');
+    } catch { setError('Verifique a sua ligação e tente novamente.'); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="family-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}>
     <section className="family-modal" role="dialog" aria-modal="true" aria-labelledby="add-member-title">
-      <button className="family-modal-close" onClick={onClose} aria-label="Fechar"><X size={19} /></button>
+      <button className="family-modal-close" onClick={onClose} disabled={busy} aria-label="Fechar"><X size={19} /></button>
       <span className="family-modal-icon"><UsersRound size={22} /></span>
       <p className="family-modal-eyebrow">A SUA FAMÍLIA</p>
-      <h2 id="add-member-title">Adicionar membro</h2>
-      <p className="family-modal-description">Inclua alguém importante na organização da sua casa.</p>
-      <form className="family-member-form" onSubmit={onSubmit}>
-        <label>Nome<input name="name" autoComplete="name" placeholder="Nome do membro" maxLength={100} required /></label>
-        <div className="family-form-row"><label>Relação<select name="relationship" defaultValue="Membro"><option>Membro</option><option>Pai</option><option>Mãe</option><option>Filho</option><option>Filha</option></select></label><label>Idade<input name="age" type="number" min="0" max="120" placeholder="Idade" required /></label></div>
-        <div className="family-form-actions"><button type="button" className="family-cancel-button" onClick={onClose}>Cancelar</button><button type="submit" className="family-add-button"><Plus size={15} />Adicionar</button></div>
-      </form>
+      <h2 id="add-member-title">Convidar membro</h2>
+      {sent ? <><p className="family-modal-description" role="status">Convite enviado. A pessoa terá de o aceitar para entrar na família.</p><div className="family-form-actions"><button type="button" className="family-add-button" onClick={onClose}>Concluir</button></div></> : <>
+        <p className="family-modal-description">Envie um convite para o email da pessoa que pretende convidar.</p>
+        <form className="family-member-form" onSubmit={submit}>
+          <label>Email<input name="email" type="email" autoComplete="email" placeholder="nome@email.com" maxLength={254} required autoFocus /></label>
+          {error && <p className="family-invite-error" role="alert">{error}</p>}
+          <div className="family-form-actions"><button type="button" className="family-cancel-button" onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className="family-add-button" disabled={busy}><Plus size={15} />{busy ? 'A enviar...' : 'Enviar convite'}</button></div>
+        </form>
+      </>}
     </section>
   </div>;
 }

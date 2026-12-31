@@ -1,6 +1,7 @@
 import { type User } from '../account/Account';
 import { Dashboard } from '../dashboard/Dashboard';
 import { Turnstile } from '../turnstile/Turnstile';
+import { getPendingInvitation } from '../invitations/invitationToken';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import {
   ArrowDownRight,
@@ -240,7 +241,7 @@ export default function App() {
   const [sessionError, setSessionError] = useState(false);
   const [emailVerified] = useState(() => new URLSearchParams(location.search).get('email_verified') === '1');
   const [googleError, setGoogleError] = useState(() => new URLSearchParams(location.search).get('error'));
-  const [dialog, setDialog] = useState<LoginMode | null>(googleError ? 'login' : null);
+  const [dialog, setDialog] = useState<LoginMode | null>(googleError || getPendingInvitation() ? 'login' : null);
 
   useEffect(() => {
     if (location.search.includes('error=') || location.search.includes('email_verified=')) history.replaceState(null, '', '/');
@@ -248,7 +249,9 @@ export default function App() {
     fetch('/api/auth/me', { signal: controller.signal }).then(async response => {
       if (response.status === 401) return setUser(null);
       if (!response.ok) throw new Error();
-      setUser(await response.json());
+      const currentUser = await response.json();
+      if (getPendingInvitation()) { location.replace('/invite'); return; }
+      setUser(currentUser);
     }).catch(() => {
       if (!controller.signal.aborted) {
         setUser(null);
@@ -259,7 +262,7 @@ export default function App() {
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   if (user === undefined) return <p className="section-wrap" role="status">A carregar…</p>;
-  if (user) return <Dashboard user={user} />;
+  if (user) return <Dashboard user={user} onUserNameChange={name => setUser(current => current ? { ...current, name } : current)} />;
 
   return (
     <div className="site-shell" id="inicio">
